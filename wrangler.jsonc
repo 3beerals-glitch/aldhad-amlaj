@@ -1,0 +1,10 @@
+{
+  "name": "aldhad-amlaj",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    // يملأ الأمر npm run setup المعرّف database_id تلقائيًّا
+    { "binding": "DB", "database_name": "aldhad-db", "database_id": "84545832-b3d7-4da5-87b2-05d8053233e6" }
+  ]
+}

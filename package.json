@@ -1,0 +1,29 @@
+{
+  "name": "aldhad-amlaj",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "الضاد.. حكاية لغة وهوية",
+  "scripts": {
+    "start": "wrangler dev --port 8787",
+    "setup": "node setup.mjs",
+    "deploy": "wrangler deploy",
+    "test": "python3 test/browser.py"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_PASSWORD": {
+        "description": "كلمة مرور لوحة المشرفة. احذفي **CHANGE-ME** واكتبي كلمة مرور خاصة بك من **10 أحرف فأكثر**، واحفظيها عندك."
+      },
+      "DB": {
+        "description": "قاعدة بيانات المشاركات. اتركيها كما هي لتُنشأ تلقائيًّا."
+      }
+    }
+  }
+}
