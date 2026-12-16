@@ -15,6 +15,7 @@
       needsPassword: true,
       load: async function () { return (await call("GET", "public")).items; },
       submit: function (type, data, website) { return call("POST", "submissions", { type: type, data: data, website: website }); },
+      graduate: function (data, token) { return call("POST", "submissions", { type: "graduate", data: data, token: token }); },
       visit: function () { return call("POST", "visit"); },
       login: function (p) { return call("POST", "admin/login", { password: p }); },
       logout: function () { return call("POST", "admin/logout"); },
@@ -55,8 +56,10 @@
       var subs = Object.assign({}, snap.exists ? snap.data().subs : {});
       change(subs); await ref.set({ subs: subs });
     }
+    var SEC = { word: "words", creative: "gallery", graduate: "graduates" };
     return {
       needsPassword: false,
+      graduate: async function (data) { await this.submit("graduate", data); return { status: "pending" }; },
       load: async function () { var d = await db(); return rows(await d.collection("items").limit(1000).get()); },
       submit: function (type, data) {
         return guard(async function () {
@@ -78,7 +81,7 @@
       },
       review: function (s, status, data) {
         return guard(async function () {
-          var d = data || s.data, sec = s.type === "word" ? "words" : "gallery";
+          var d = data || s.data, sec = SEC[s.type];
           if (status === "approved") await put(sec, "sub-" + s.id, s.type === "word" ? { word: d.word, root: "", meaning: d.meaning, syn: "", ant: "", example: d.example, by: d.name, date: String(s.created) } : Object.assign({}, d, { date: String(s.created) }), false);
           else await (await db()).doc(path(sec, "sub-" + s.id)).delete();
           await box(s.uid, function (subs) { subs[s.id] = { id: s.id, type: s.type, data: d, status: status, created: s.created, reviewed: Date.now() }; });
@@ -86,7 +89,7 @@
       },
       remove: function (s) {
         return guard(async function () {
-          await (await db()).doc(path(s.type === "word" ? "words" : "gallery", "sub-" + s.id)).delete();
+          await (await db()).doc(path(SEC[s.type], "sub-" + s.id)).delete();
           await box(s.uid, function (subs) { delete subs[s.id]; });
         });
       },

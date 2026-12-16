@@ -16,7 +16,7 @@
     { id: "school", img: "school", name: "بصمتنا", glyph: "ب", tone: "sky", seal: "ختم البصمة", title: "بصمة مدرستنا في لغة الضاد", sub: "هنا تُعلَّق إبداعات طالباتنا ومعلماتنا، ويكبر الجدار معنا طوال العام." }
   ];
   var STOPS = HALLS.filter(function (h) { return h.goal; }), SCHOOL = HALLS[5];
-  var ALIAS = { wonders: "discover", facts: "discover", scholars: "sciences", create: "school", contribute: "dictionary", quiz: "challenge" };
+  var ALIAS = { wonders: "discover", facts: "discover", scholars: "sciences", create: "school", contribute: "dictionary", quiz: "challenge", graduates: "wall" };
   var LETTERS = "ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي".split(" ");
   var KINDS = ["خاطرة", "قصيدة", "عبارة أدبية", "نص إبداعي قصير", "إضاءة لغوية"], ROLES = ["طالبة", "معلمة"];
 
@@ -111,7 +111,7 @@
       '<section class="hero"><div class="wrap lobby"><div class="say-hi"><p class="day">١٨ ديسمبر</p><h1 tabindex="-1">الضاد<span>حكاية لغة وهوية</span></h1><p class="slogan">' + esc(s.slogan) + '</p><p class="intro">' + esc(s.intro) + '</p><a class="btn" id="go"></a></div><div id="emb"></div></div>' +
       '<nav class="arcade wrap" aria-label="محطات الرحلة">' + HALLS.map(function (h) { return '<a class="door' + (done(h) ? " done" : "") + '" href="#' + h.id + '">' + '<img src="seals/' + h.img + '.webp" width="400" height="400" alt="">' + "<span>" + h.name + "<small>" + (h === SCHOOL ? "جدارٌ حيّ لمدرستنا" : done(h) ? "نلتِ الختم" : h.title) + "</small></span></a>"; }).join("") + "</nav></section>" +
       '<section class="ours"><div class="wrap">' + homeSchool() + "</div></section>" +
-      '<section class="prize"><div class="wrap"><div><h2>خمس محطات، وشهادة باسمك</h2><p>في كل محطة مهمة قصيرة تمنحك ختمًا. اجمعي الأختام الخمسة، ثم اكتبي اسمك واحفظي شهادتك صورةً تطبعينها أو تشاركينها.</p><a class="btn dark" href="#certificate">رحلتي وشهادتي</a></div><canvas id="mini" width="1240" height="877" role="img" aria-label="نموذج للشهادة"></canvas></div></section>';
+      '<section class="prize"><div class="wrap"><div><h2>خمس محطات، وشهادة باسمك</h2><p>في كل محطة مهمة قصيرة تمنحك ختمًا. اجمعي الأختام الخمسة، ثم اكتبي اسمك واحفظي شهادتك صورةً تطبعينها أو تشاركينها.</p><p class="row"><a class="btn dark" href="#certificate">رحلتي وشهادتي</a><a class="btn line" href="#wall">حائط الشهادات</a></p></div><canvas id="mini" width="1240" height="877" role="img" aria-label="نموذج للشهادة"></canvas></div></section>';
     $("#emb", el).append($("#emblem").content.cloneNode(true));
     var nx = STOPS.find(function (h) { return !done(h); }), go = $("#go", el);
     go.textContent = !nx ? "استلمي شهادتك" : seals() || got(nx) ? "أكملي رحلتك" : "ابدئي رحلة الاكتشاف"; go.href = "#" + (nx ? nx.id : "certificate");
@@ -362,9 +362,47 @@
   };
 
   /* ---------- الرحلة والشهادة ---------- */
+  // بمجرد حفظ الشهادة يُعلَّق الاسم على الحائط
+  async function hang(name, note) {
+    if (!trip.token) { var a = new Uint8Array(18); crypto.getRandomValues(a); trip.token = Array.from(a, function (n) { return n.toString(16).padStart(2, "0"); }).join(""); saveTrip(); }
+    note.hidden = false; note.textContent = "جارٍ تعليق شهادتك على الحائط…";
+    try {
+      var r = await store.graduate({ name: name, honor: trip.school ? "نعم" : "" }, trip.token);
+      trip.hung = true; saveTrip();
+      note.innerHTML = r.status === "approved" ? 'عُلّقت شهادتك على حائط الشهادات. <a href="#wall">شاهديها الآن</a>' : "وصلت شهادتك، وستظهر على الحائط بعد مراجعة المشرفة.";
+      reload();
+    } catch (e) { note.textContent = "لم تصل شهادتك إلى الحائط: " + e.message + " اضغطي «احفظي الشهادة» مرة أخرى."; }
+  }
+
+  /* ---------- حائط الشهادات ---------- */
+  views.wall = function (el) {
+    var q = "", max = 60, known = null, timer, big = el.closest(".hall");
+    el.innerHTML = '<div class="wallbar"><p class="total" aria-live="polite"></p><div><label class="sr" for="gq">ابحثي عن اسمك</label><input type="search" id="gq" autocomplete="off" placeholder="ابحثي عن اسمك"></div><button class="btn dark" id="full">عرض على شاشة كبيرة</button></div><div id="gl"></div>';
+    function draw() {
+      var all = list("graduates").sort(byDate), n = norm(q), L = all.filter(function (g) { return !n || norm(g.name).indexOf(n) >= 0; }), fresh = {};
+      if (known) all.forEach(function (g) { if (!known[g.id]) fresh[g.id] = 1; });
+      known = {}; all.forEach(function (g) { known[g.id] = 1; });
+      $(".total", el).innerHTML = "<b>" + AR(all.length) + "</b> " + (all.length === 1 ? "شهادة على الحائط" : all.length === 2 ? "شهادتان على الحائط" : all.length > 2 && all.length < 11 ? "شهادات على الحائط" : "شهادة على الحائط");
+      $("#gl", el).innerHTML = L.length ? '<ul class="certs">' + L.slice(0, max).map(function (g) { return '<li class="' + (fresh[g.id] ? "fresh" : "") + '">' + MARK + "<span>شهادة إتمام</span><b>" + esc(g.name) + "</b>" + (g.honor === "نعم" ? "<em>ختم البصمة الشرفي</em>" : "<em>أتمّت رحلة الضاد</em>") + "</li>"; }).join("") + "</ul>" + (L.length > max ? '<p class="row"><button class="btn line" data-more>اعرضي المزيد</button></p>' : "") :
+        '<div class="empty"><p>' + (all.length ? "لم نجد هذا الاسم على الحائط." : loadState === "fail" ? "تعذّر تحميل الحائط الآن. أعيدي فتح الصفحة بعد قليل." : "الحائط ينتظر أول شهادة. أكملي الرحلة وكوني أول اسم هنا.") + '</p><a class="btn dark" href="#certificate">رحلتي وشهادتي</a></div>';
+    }
+    $("#gq", el).oninput = function () { q = this.value; max = 60; draw(); };
+    el.onclick = function (e) { if (e.target.closest("[data-more]")) { max += 120; draw(); } };
+    var fs = $("#full", el), off = function () { var on = big.classList.contains("screen"); fs.textContent = on ? "إنهاء العرض" : "عرض على شاشة كبيرة"; };
+    fs.onclick = function () {
+      var on = !big.classList.contains("screen"); big.classList.toggle("screen", on); max = on ? 400 : 60; off(); draw();
+      try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (x) { /* يبقى العرض داخل الصفحة */ }
+    };
+    document.addEventListener("fullscreenchange", function out() { if (!el.isConnected) return document.removeEventListener("fullscreenchange", out); if (!document.fullscreenElement && big.classList.contains("screen")) { big.classList.remove("screen"); max = 60; off(); draw(); } });
+    // الأسماء الجديدة تظهر وحدها دون تحديث الصفحة
+    timer = setInterval(async function () { if (!el.isConnected) return clearInterval(timer); if (document.hidden) return; await reload(); if (el.isConnected) draw(); }, 30000);
+    draw(); if (known && !list("graduates").length) known = null;
+    reload().then(function () { if (el.isConnected) { known = null; draw(); } });
+  };
+
   views.certificate = function (el) {
     var s = list("site")[0] || base("site")[0], full = seals() === STOPS.length;
-    el.innerHTML = (full ? '<form class="sheet cform" novalidate><div><label for="cn">اسمك كما تحبّين أن يظهر في الشهادة<span class="hint">يبقى الاسم على جهازك ولا يُرسل إلى أي جهة.</span></label><input type="text" id="cn" maxlength="46" autocomplete="name"></div><button class="btn dark">احفظي الشهادة</button><p class="err full" role="alert"></p></form>' : "") +
+    el.innerHTML = (full ? '<form class="sheet cform" novalidate><div><label for="cn">اسمك كما تحبّين أن يظهر في الشهادة<span class="hint">عند الحفظ يظهر هذا الاسم للجميع على حائط الشهادات. يكفي اسمك الأول واسم العائلة.</span></label><input type="text" id="cn" maxlength="46" autocomplete="name"></div><button class="btn dark">احفظي الشهادة</button><p class="err full" role="alert"></p><p class="onwall full" role="status" hidden></p></form>' : "") +
       '<div class="certbox"><ol class="stops">' + HALLS.map(function (h) { return '<li class="' + (done(h) ? "ok" : "") + '">' + seal(h) + "<p><b>" + h.seal + "</b><span>" + (h === SCHOOL ? (done(h) ? "شرفي، ويظهر على شهادتك" : "اختياري: شاركي بنص أو كلمة") : done(h) ? "تمّ" : esc(h.task) + AR("، أنجزتِ " + got(h) + " من " + h.goal)) + "</span></p>" + (done(h) ? "" : '<a class="btn line small" href="#' + h.id + '">اذهبي</a>') + "</li>"; }).join("") + '</ol><figure><canvas id="cert" width="2480" height="1754" role="img" aria-label="الشهادة"></canvas><img id="cimg" alt="شهادتك جاهزة للحفظ" hidden>' + (full ? "" : "<figcaption>تُفتح الشهادة بعد جمع الأختام الخمسة.</figcaption>") + "</figure></div>" +
       (seals() || STOPS.some(got) ? '<p><button class="btn line small" id="new">رحلة جديدة لطالبة أخرى</button></p>' : "");
     var cv = $("#cert", el), inp = $("#cn", el), tm;
@@ -375,12 +413,14 @@
       $(".cform", el).onsubmit = async function (e) {
         e.preventDefault(); var err = $(".cform .err", el), b = $(".cform .btn", el); err.textContent = "";
         if (inp.value.trim().length < 2) { err.textContent = "اكتبي اسمك أولًا."; inp.focus(); return; }
-        b.disabled = true; clearTimeout(tm);
+        if (/[^\p{L}\p{M}\u0640 .'-]/u.test(inp.value.trim())) { err.textContent = "اكتبي الاسم بالحروف فقط، بلا أرقام أو رموز."; inp.focus(); return; }
+        b.disabled = true; clearTimeout(tm); hang(inp.value.trim().replace(/\s+/g, " "), $(".onwall", el));
         try {
           await paint();
           var img = $("#cimg", el); img.src = cv.toDataURL("image/png"); img.hidden = false; cv.hidden = true;
           var blob = await new Promise(function (r) { cv.toBlob(r, "image/png"); });
           await store.save("شهادة-الضاد.png", blob); toast("شهادتك جاهزة. مبارك!");
+          
         } catch (x) { err.textContent = "لم يكتمل التنزيل التلقائي. اضغطي مطوّلًا على صورة الشهادة ثم اختاري حفظها."; }
         b.disabled = false;
       };
@@ -398,7 +438,7 @@
   /* ---------- التوجيه ---------- */
   var first = true;
   function route() {
-    var id = (location.hash || "#home").slice(1); id = ALIAS[id] || id; var h = id === "certificate" ? { id: id, tone: "mist", glyph: "ض", title: seals() === STOPS.length ? "مبارك، أتممتِ الرحلة" : "رحلتي وشهادتي", sub: seals() === STOPS.length ? "اكتبي اسمك، وشاهديه يُكتب على شهادتك، ثم احفظيها." : "خمسة أختام تفصلك عن شهادتك." } : HALLS.find(function (x) { return x.id === id; });
+    var id = (location.hash || "#home").slice(1); id = ALIAS[id] || id; var h = id === "certificate" ? { id: id, tone: "mist", glyph: "ض", title: seals() === STOPS.length ? "مبارك، أتممتِ الرحلة" : "رحلتي وشهادتي", sub: seals() === STOPS.length ? "اكتبي اسمك، وشاهديه يُكتب على شهادتك، ثم احفظيها." : "خمسة أختام تفصلك عن شهادتك." } : id === "wall" ? { id: id, tone: "navy", glyph: "ض", title: "حائط الشهادات", sub: "هنا أسماء طالباتنا اللاتي أتممن رحلة الضاد." } : HALLS.find(function (x) { return x.id === id; });
     if (id === "main") return;
     var admin = id === "admin" && window.dhadAdmin;
     if (!h && !admin) id = "home";
@@ -425,7 +465,7 @@
   function menu(o) { $("#nav").classList.toggle("open", o); mb.setAttribute("aria-expanded", o); mb.textContent = o ? "إغلاق" : "المحطات"; }
   mb.onclick = function () { menu(mb.getAttribute("aria-expanded") !== "true"); };
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && mb.getAttribute("aria-expanded") === "true") { menu(false); mb.focus(); } });
-  $("#nav").innerHTML = '<a href="#home">الرئيسية</a>' + HALLS.map(function (h) { return '<a href="#' + h.id + '">' + h.name + "<small>" + h.title + "</small></a>"; }).join("");
+  $("#nav").innerHTML = '<a href="#home">الرئيسية</a>' + HALLS.map(function (h) { return '<a href="#' + h.id + '">' + h.name + "<small>" + h.title + "</small></a>"; }).join("") + '<a href="#wall">الحائط<small>حائط الشهادات</small></a>';
   $("#nav").onclick = function (e) { if (e.target.closest("a")) menu(false); };
   $("#skip").onclick = function (e) { e.preventDefault(); main.focus(); };
   addEventListener("hashchange", route);

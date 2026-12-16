@@ -4,7 +4,7 @@
   var D = window.Dhad, $ = D.$, $$ = D.$$, esc = D.esc, store = D.store;
   var STATUS = { pending: "بانتظار المراجعة", approved: "معتمدة", rejected: "مرفوضة" };
   var SECTIONS = {
-    site: ["نصوص الصفحة الرئيسية", { slogan: "العبارة الرئيسية", intro: "المقدمة*", notice: "إعلان أعلى الصفحة (اتركيه فارغًا لإخفائه)", theme: "موضوع الشهر في قاعة بصمتنا*", org: "اسم المدرسة", principal: "مديرة المدرسة", counselor: "الموجهة الطلابية" }],
+    site: ["نصوص الصفحة الرئيسية", { slogan: "العبارة الرئيسية", intro: "المقدمة*", notice: "إعلان أعلى الصفحة (اتركيه فارغًا لإخفائه)", theme: "موضوع الشهر في قاعة بصمتنا*", wall: "حائط الشهادات: متى يظهر الاسم؟", org: "اسم المدرسة", principal: "مديرة المدرسة", counselor: "الموجهة الطلابية" }],
     gallery: ["بصمة مدرستنا: أعمال الجدار", { name: "الاسم", role: "الصفة", kind: "نوع المشاركة", featured: "العمل المختار في الصدارة", text: "النص*" }],
     wonders: ["عجائب العربية", { title: "العنوان", art: "الكلمة الكبيرة في اللوحة (اختياري)", cat: "التصنيف", teaser: "سطر التشويق", body: "الشرح*" }],
     sciences: ["علوم اللغة", { title: "العلم", teaser: "وصف قصير", body: "التعريف*", extra: "معلومة إضافية*" }],
@@ -40,11 +40,11 @@
   var count = function (t, s) { return subs.filter(function (x) { return x.type === t && (!s || x.status === s); }).length; };
 
   function shell(box) {
-    var tabs = [["home", "نظرة عامة"], ["word", "الكلمات الجديدة"], ["creative", "النصوص الإبداعية"], ["words", "القاموس"], ["content", "محتوى المعرض"]];
+    var tabs = [["home", "نظرة عامة"], ["word", "الكلمات الجديدة"], ["creative", "النصوص الإبداعية"], ["graduate", "حائط الشهادات"], ["words", "القاموس"], ["content", "محتوى المعرض"]];
     box.innerHTML = '<div class="row between"><h1 tabindex="-1">لوحة المشرفة</h1>' + (store.needsPassword ? '<button class="btn line small" id="out">تسجيل الخروج</button>' : "") + '</div><div class="tabs chips" role="group" aria-label="أقسام اللوحة">' + tabs.map(function (t) { return '<button class="chip" data-t="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '"></button>'; }).join("") + '</div><section id="ad"></section>';
     function labels() { $$(".tabs .chip", box).forEach(function (c, i) { var n = count(tabs[i][0], "pending"); c.textContent = tabs[i][1] + (n ? " (" + n + ")" : ""); }); }
     var pane = $("#ad", box);
-    function show() { labels(); pane.onclick = pane.oninput = null; ({ home: home, word: review, creative: review, words: words, content: content })[tab](pane, show); }
+    function show() { labels(); pane.onclick = pane.oninput = null; ({ home: home, word: review, creative: review, graduate: wall, words: words, content: content })[tab](pane, show); }
     $(".tabs", box).onclick = function (e) { var c = e.target.closest(".chip"); if (c) { tab = c.dataset.t; D.press(this, c); show(); } };
     if ($("#out", box)) $("#out", box).onclick = async function () { try { await store.logout(); } catch (e) { /* */ } login(box); };
     show();
@@ -52,8 +52,8 @@
 
   /* نظرة عامة وتصدير */
   async function home(p) {
-    p.innerHTML = '<div class="nums">' + [["كلمات بانتظار المراجعة", count("word", "pending")], ["نصوص بانتظار المراجعة", count("creative", "pending")], ["مشاركات معتمدة", count("word", "approved") + count("creative", "approved")], ["كل المشاركات", subs.length], ["كلمات القاموس", D.list("words").length]].map(function (n) { return "<div><b>" + n[1] + "</b>" + n[0] + "</div>"; }).join("") +
-      '</div><h2 class="h2" style="margin-top:28px">الزيارات</h2><div id="vis"></div><h2 class="h2" style="margin-top:28px">تصدير المشاركات</h2><p class="lead">ملف CSV يُفتح مباشرة في Excel بالعربية.</p><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn dark small" data-x="">كل المشاركات</button><button class="btn line small" data-x="word">الكلمات فقط</button><button class="btn line small" data-x="creative">النصوص فقط</button></div>';
+    p.innerHTML = '<div class="nums">' + [["كلمات بانتظار المراجعة", count("word", "pending")], ["نصوص بانتظار المراجعة", count("creative", "pending")], ["مشاركات معتمدة", count("word", "approved") + count("creative", "approved")], ["شهادات على الحائط", D.list("graduates").length], ["كل المشاركات", subs.length], ["كلمات القاموس", D.list("words").length]].map(function (n) { return "<div><b>" + n[1] + "</b>" + n[0] + "</div>"; }).join("") +
+      '</div><h2 class="h2" style="margin-top:28px">الزيارات</h2><div id="vis"></div><h2 class="h2" style="margin-top:28px">تصدير المشاركات</h2><p class="lead">ملف CSV يُفتح مباشرة في Excel بالعربية.</p><div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn dark small" data-x="">كل المشاركات</button><button class="btn line small" data-x="word">الكلمات فقط</button><button class="btn line small" data-x="creative">النصوص فقط</button><button class="btn line small" data-x="graduate">أسماء الحائط</button></div>';
     p.onclick = async function (e) {
       var b = e.target.closest("[data-x]"); if (!b) return;
       var L = subs.filter(function (s) { return !b.dataset.x || s.type === b.dataset.x; });
@@ -69,7 +69,7 @@
   var date = function (t) { return new Date(+t).toLocaleString("ar-SA-u-ca-gregory-nu-latn", { dateStyle: "medium", timeStyle: "short" }); };
   function csv(L) {
     var cell = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    var rows = [["النوع", "اسم المشاركة", "الكلمة أو نوع النص", "المعنى أو النص", "المثال", "الحالة", "تاريخ الإرسال"]].concat(L.map(function (s) { var d = s.data; return [s.type === "word" ? "كلمة" : "نص إبداعي", d.name, d.word || d.kind, d.meaning || d.text, d.example, STATUS[s.status], date(s.created)]; }));
+    var rows = [["النوع", "اسم المشاركة", "الكلمة أو نوع النص", "المعنى أو النص", "المثال", "الحالة", "تاريخ الإرسال"]].concat(L.map(function (s) { var d = s.data; return [{ word: "كلمة", creative: "نص إبداعي", graduate: "شهادة" }[s.type], d.name, d.word || d.kind, d.meaning || d.text, d.example, STATUS[s.status], date(s.created)]; }));
     return "﻿" + rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n");
   }
 
@@ -77,7 +77,7 @@
   function fields(def, d, pre) {
     return '<div class="edit">' + Object.keys(def).map(function (k) {
       var big = /\*$/.test(def[k]), id = pre + "-" + k, v = esc(d[k] || "");
-      var opts = { kind: D.kinds, role: D.roles, featured: ["لا", "نعم"] }[k];
+      var opts = { kind: D.kinds, role: D.roles, featured: ["لا", "نعم"], wall: ["تلقائي", "بعد مراجعتي"] }[k];
       var c = opts ? '<select id="' + id + '" data-f="' + k + '">' + opts.map(function (x) { return "<option" + (x === d[k] ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" : big ? '<textarea id="' + id + '" data-f="' + k + '" rows="' + (k === "text" ? 6 : 3) + '">' + v + "</textarea>" : '<input type="text" id="' + id + '" data-f="' + k + '" value="' + v + '">';
       return '<div class="' + (big ? "full" : "") + '"><label for="' + id + '">' + esc(def[k].replace("*", "")) + "</label>" + c + "</div>";
     }).join("") + "</div>";
@@ -103,6 +103,39 @@
       b.disabled = true;
       if (await act(function () { return a === "del" ? store.remove(s) : store.review(s, a, a === "approved" ? d : undefined); }, a === "approved" ? "نُشرت المشاركة." : a === "del" ? "حُذفت المشاركة." : "رُفضت المشاركة ولن تظهر في المعرض.")) refresh(); else b.disabled = false;
     };
+  }
+
+  /* حائط الشهادات */
+  function wall(p) {
+    var q = "", max = 80;
+    p.innerHTML = '<p class="lead">تظهر الأسماء على الحائط تلقائيًّا عند حفظ الشهادة. لتراجعيها قبل ظهورها، غيّري الخيار من «محتوى المعرض» ← «نصوص الصفحة الرئيسية».</p><form class="tools" id="gadd" style="margin:16px 0"><div><label for="gn">إضافة اسم يدويًّا</label><input type="text" id="gn" maxlength="46" autocomplete="off"></div><button class="btn dark">إضافة إلى الحائط</button></form><div><label for="gs">بحث عن اسم</label><input type="search" id="gs" autocomplete="off"></div><div id="gt" style="margin-top:16px"></div>';
+    function rows() {
+      var r = subs.filter(function (s) { return s.type === "graduate"; }).map(function (s) { return { id: s.id, name: s.data.name, st: s.status, t: s.created, s: s }; });
+      D.list("graduates", true).forEach(function (g) { if (g.id.indexOf("sub-") !== 0) r.push({ id: g.id, name: g.name, st: "approved", t: +g.date || 0 }); });
+      return r.sort(function (a, b) { return (a.st === "pending" ? 0 : 1) - (b.st === "pending" ? 0 : 1) || b.t - a.t; });
+    }
+    function draw() {
+      var all = rows(), n = D.norm(q), L = all.filter(function (r) { return !n || D.norm(r.name).indexOf(n) >= 0; }), w = all.filter(function (r) { return r.st === "pending"; }).length;
+      $("#gt", p).innerHTML = '<div class="row between" style="margin-bottom:10px"><span>عدد الأسماء: ' + all.length + "</span>" + (w ? '<button class="btn dark small" data-all>اعتماد كل المنتظرة (' + w + ")</button>" : "") + "</div>" + (L.length ? '<table class="tbl"><thead><tr><th>الاسم</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' + L.slice(0, max).map(function (r) {
+        return '<tr data-id="' + esc(r.id) + '" class="' + (r.st === "rejected" ? "off" : "") + '"><td>' + esc(r.name) + "</td><td>" + (r.st === "approved" ? "على الحائط" : r.st === "pending" ? "بانتظار المراجعة" : "مخفي") + '</td><td class="act">' + (r.s ? '<button class="btn line small" data-g="' + (r.st === "approved" ? "rejected" : "approved") + '">' + (r.st === "approved" ? "إخفاء" : "إظهار") + "</button> " : "") + '<button class="btn line small" data-g="del">حذف</button></td></tr>';
+      }).join("") + "</tbody></table>" + (L.length > max ? '<p class="row" style="margin-top:12px"><button class="btn line" data-more>عرض المزيد</button></p>' : "") : '<div class="empty"><p>لا توجد أسماء بعد.</p></div>');
+    }
+    $("#gs", p).oninput = function () { q = this.value; draw(); };
+    $("#gadd", p).onsubmit = async function (e) {
+      e.preventDefault(); var i = $("#gn", p), v = i.value.trim().replace(/\s+/g, " "); if (v.length < 2) return D.toast("اكتبي الاسم أولًا.");
+      if (await act(function () { return store.putItem("graduates", "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { name: v, honor: "", date: String(Date.now()) }, false); }, "أُضيف الاسم إلى الحائط.")) { i.value = ""; draw(); }
+    };
+    p.onclick = async function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if ("more" in b.dataset) { max += 120; return draw(); }
+      if ("all" in b.dataset) { var P = rows().filter(function (r) { return r.st === "pending"; }); b.disabled = true; if (!await act(async function () { for (var i = 0; i < P.length; i++) await store.review(P[i].s, "approved"); }, "ظهرت الأسماء على الحائط.")) b.disabled = false; return draw(); }
+      if (!b.dataset.g) return;
+      var r = rows().find(function (x) { return x.id === b.closest("tr").dataset.id; }), a = b.dataset.g;
+      if (a === "del" && !sure(b)) return;
+      b.disabled = true;
+      await act(function () { return a === "del" ? (r.s ? store.remove(r.s) : store.delItem("graduates", r.id)) : store.review(r.s, a); }, a === "del" ? "حُذف الاسم." : a === "approved" ? "ظهر الاسم على الحائط." : "أُخفي الاسم عن الحائط."); draw();
+    };
+    draw();
   }
 
   /* محرر عام للقاموس والمحتوى */

@@ -1,5 +1,6 @@
 // خادم «الضاد.. حكاية لغة وهوية» — Cloudflare Worker مع قاعدة بيانات D1
-const SECTIONS = ["site", "wonders", "sciences", "scholars", "facts", "beauty", "quiz", "words", "gallery"];
+const SECTIONS = ["site", "wonders", "sciences", "scholars", "facts", "beauty", "quiz", "words", "gallery", "graduates"];
+const SECTION_OF = { word: "words", creative: "gallery", graduate: "graduates" };
 const KINDS = ["خاطرة", "قصيدة", "عبارة أدبية", "نص إبداعي قصير", "إضاءة لغوية"];
 const ROLES = ["طالبة", "معلمة"];
 const SESSION_HOURS = 8;
@@ -35,7 +36,7 @@ function noContact(s, label) {
 }
 function validate(type, d) {
   d = d && typeof d === "object" ? d : {};
-  const name = noContact(text(d.name, "اسم المشاركة", 2, 40), "اسم المشاركة");
+  const name = noContact(text(d.name, "اسم المشاركة", 2, type === "graduate" ? 46 : 40), "اسم المشاركة");
   if (/[0-9٠-٩]/.test(name)) throw new Bad("اكتبي الاسم بلا أرقام.");
   if (type === "word") {
     const word = arabic(text(d.word, "الكلمة", 2, 40), "الكلمة");
@@ -47,6 +48,10 @@ function validate(type, d) {
   if (type === "creative") {
     if (!KINDS.includes(d.kind)) throw new Bad("اختاري نوع المشاركة.");
     return { name, role: ROLES.includes(d.role) ? d.role : ROLES[0], kind: d.kind, text: noContact(arabic(text(d.text, "النص", 5, 2000, true), "النص"), "النص") };
+  }
+  if (type === "graduate") {
+    if (!/^[\p{L}\p{M}\u0640 .'-]+$/u.test(name)) throw new Bad("اكتبي الاسم بالحروف فقط.");
+    return { name, honor: d.honor === "نعم" ? "نعم" : "" };
   }
   throw new Bad("نوع المشاركة غير معروف.");
 }
@@ -91,6 +96,25 @@ const upsert = (db, section, id, data, hidden) =>
   db.prepare("INSERT INTO items (section,id,data,hidden,updated) VALUES (?,?,?,?,?) ON CONFLICT(section,id) DO UPDATE SET data=excluded.data, hidden=excluded.hidden, updated=excluded.updated")
     .bind(section, id, data ? JSON.stringify(data) : null, hidden ? 1 : 0, Date.now());
 
+// الشهادة تصل إلى الحائط تلقائيًّا. رمز الجهاز السري يمنع تكرار الاسم، ولا يُحفظ منه إلا بصمته.
+async function graduate(db, data, token) {
+  if (!/^[\w-]{20,64}$/.test(token || "")) throw new Bad("طلب غير صالح.");
+  const id = "g" + (await hmac("graduate", token)).replace(/[^\w]/g, "").slice(0, 30);
+  const [old, site] = await Promise.all([
+    db.prepare("SELECT data,status,created FROM submissions WHERE id=?").bind(id).first(),
+    db.prepare("SELECT data FROM items WHERE section='site' AND id='home'").first()
+  ]);
+  const same = old && JSON.parse(old.data).name === data.name;
+  const review = site?.data && JSON.parse(site.data).wall === "بعد مراجعتي";
+  const status = old?.status === "rejected" ? (same ? "rejected" : "pending") : review ? (same ? old.status : "pending") : "approved";
+  const created = old?.created || Date.now();
+  await db.batch([
+    db.prepare("INSERT INTO submissions (id,type,data,status,created) VALUES (?,'graduate',?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, status=excluded.status").bind(id, JSON.stringify(data), status, created),
+    status === "approved" ? upsert(db, "graduates", "sub-" + id, { ...data, date: String(created) }, false) : db.prepare("DELETE FROM items WHERE section='graduates' AND id=?").bind("sub-" + id)
+  ]);
+  return json({ ok: true, status }, 201);
+}
+
 async function api(req, env, url) {
   const db = env.DB, path = url.pathname.slice(5).split("/").map(decodeURIComponent), m = req.method;
   await ensureSchema(db);
@@ -106,7 +130,9 @@ async function api(req, env, url) {
     const b = await body(req);
     if (b.website) return json({ ok: true }, 201); // مصيدة الرسائل الآلية
     const data = validate(b.type, b.data);
-    await limit(req, env, "sub", 150, 60); // حدّ مرتفع لأن طالبات المدرسة يتشاركن عنوان شبكة واحدًا
+    // حدود مرتفعة لأن طالبات المدرسة يتشاركن عنوان شبكة واحدًا
+    await limit(req, env, b.type === "graduate" ? "grad" : "sub", b.type === "graduate" ? 900 : 500, 60);
+    if (b.type === "graduate") return graduate(db, data, b.token);
     const id = crypto.randomUUID();
     await db.prepare("INSERT INTO submissions (id,type,data,created) VALUES (?,?,?,?)").bind(id, b.type, JSON.stringify(data), Date.now()).run();
     return json({ ok: true, id }, 201);
@@ -143,7 +169,7 @@ async function api(req, env, url) {
   if (path[1] === "submissions" && path[2]) {
     const row = await db.prepare("SELECT * FROM submissions WHERE id=?").bind(path[2]).first();
     if (!row) throw new Bad("المشاركة غير موجودة.", 404);
-    const section = row.type === "word" ? "words" : "gallery", itemId = "sub-" + row.id;
+    const section = SECTION_OF[row.type], itemId = "sub-" + row.id;
     const unpublish = db.prepare("DELETE FROM items WHERE section=? AND id=?").bind(section, itemId);
     if (m === "DELETE") { await db.batch([db.prepare("DELETE FROM submissions WHERE id=?").bind(row.id), unpublish]); return json({ ok: true }); }
     if (m === "PATCH") {

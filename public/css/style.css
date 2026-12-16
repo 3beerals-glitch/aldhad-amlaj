@@ -433,3 +433,16 @@ h1,h2,h3{letter-spacing:0}
 @media print{.credits{flex-direction:row}.m3d{width:26mm}}
 .certbox .seal img{box-shadow:none}.ours .btn{justify-self:center!important}.mission .btn{white-space:nowrap;flex:none}
 .gifts{display:flex;flex-wrap:wrap}.gifts li{flex:0 1 230px}
+
+/* ===== حائط الشهادات ===== */
+.wallbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 24px;align-items:center}.wallbar input{margin:0}.total{font-size:17px;text-align:center}.total b{font:700 54px/1 var(--show);color:var(--sun);vertical-align:-8px;margin-inline-end:6px}
+.h-navy .wallbar .btn.dark,.h-navy .empty .btn.dark{background:var(--sun);border-color:var(--sun);color:var(--deep)}
+@media(max-width:700px){.wallbar{grid-template-columns:minmax(0,1fr)}}
+.certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.certs li{position:relative;background:#fff;color:var(--ink);border:7px solid var(--blue);outline:2px solid var(--sun);outline-offset:-13px;padding:22px 18px 18px;min-height:172px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.certs svg{width:42px;height:42px}.certs span{font-size:13.5px;color:var(--soft)}.certs b{font:700 25px/1.45 var(--show);color:var(--navy);overflow-wrap:anywhere}.certs em{font-style:normal;font-size:13.5px;color:var(--link);font-weight:600}
+.certs .fresh{animation:hangin .9s cubic-bezier(.2,.8,.3,1.2)}@keyframes hangin{from{transform:translateY(-40px) rotate(-5deg);opacity:0}}
+@media(max-width:520px){.certs{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.certs li{min-height:150px;padding:18px 12px 14px;border-width:5px;outline-offset:-10px}.certs b{font-size:21px}}
+.onwall{background:#e6ecfa;padding:12px 16px;text-align:center;font-weight:600}.onwall a{color:var(--link)}
+.prize .row{margin:0}
+.screen{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--navy)}.screen .pager{display:none}.screen .certs{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.screen .certs b{font-size:30px}.screen .wallbar>div{visibility:hidden}.screen .room{padding-top:20px}.screen .hall-head{padding-block:14px}
